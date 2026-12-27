@@ -67,21 +67,10 @@ class CDbTable
 	/** Called by CDbase on deletion */
 	public static function on_delete_dbase($dbname)
 	{
-	    $keys = array();
-	    
-	    // Collect dbase tables
-	    foreach (self::$m_tables as $key=>$val)
+	    foreach (self::$m_tables as $key => $table)
 	    {
-	        if (stripos($key, $dbname) === 0)
-	        {
-	            $keys[] = $key;
-	        }
-	    }
-	    
-	    // Delete dbase links
-	    foreach ($keys as $key)
-	    {
-	        unset(self::$m_tables[$key]);
+	        if (strcasecmp($table->get_db_name(), $dbname) === 0)
+	            unset(self::$m_tables[$key]);
 	    }
 	}
 	
@@ -155,34 +144,19 @@ class CDbTable
 	    // Start table at default id
 	    $id = (self::$m_def_id == 'NULL' || !$this->is_empty()) ? 'NULL' : self::$m_def_id;
 		
-		$use_quote = false;
-		$fields = "(id";
-		$values = "(".$id;
+		$fields = array('id');
+		$values = array($id);
 
 		foreach ($a_fields as $key => $val)
 		{
 			if (!$key || $key == 'id')
 				continue;
 
-			$fields .= ", ".$key;
-			$val = mysqli_real_escape_string($link, $val);
-
-			if ($use_quote == false)
-			{
-				// ID may not be quoted
-				$use_quote = true;
-				$values .= ", '".$val;
-			}
-			else
-			{
-				$values .= "', '".$val;
-			}
+			$fields[] = $key;
+			$values[] = "'".mysqli_real_escape_string($link, $val)."'";
 		}
 
-		$fields .= ")";
-		$values .= "')";
-
-		$sql_statement = "INSERT INTO ".$this->m_table_name." ".$fields." VALUES ".$values;
+		$sql_statement = "INSERT INTO ".$this->m_table_name." (".implode(', ', $fields).") VALUES (".implode(', ', $values).")";
 		mysqli_query($link, $sql_statement) or CDbase::on_error(null, $link);
 
 		// Return the last auto-generated id
@@ -200,31 +174,20 @@ class CDbTable
 			mysqli_query($link, $sql_statement) or CDbase::on_error(null, $link);
 		}
 
-		$use_quote = false;
-		$str = "";
+		$assignments = array();
 
 		foreach ($a_fields as $key => $val)
 		{
 			if (!$key || $key == 'id')
 				continue;
 
-			if ($use_quote == false)
-			{
-				$use_quote = true;
-			}
-			else
-			{
-				$str .= "', ";
-			}
-
-			$str .= $key;
-			$str .= "='";
-			$str .= mysqli_real_escape_string($link, $val);
+			$assignments[] = $key."='".mysqli_real_escape_string($link, $val)."'";
 		}
 
-		$str .= "'";
+		if (!$assignments)
+			return $id;
 
-		$sql_statement = "UPDATE ".$this->m_table_name." SET ".$str." WHERE id=".$id;
+		$sql_statement = "UPDATE ".$this->m_table_name." SET ".implode(', ', $assignments)." WHERE id=".$id;
 		mysqli_query($link, $sql_statement) or CDbase::on_error(null, $link);
 
 		return $id;
@@ -291,11 +254,7 @@ class CDbTable
 			$str = '*';
 		else if (is_array($fields))
 		{
-			foreach ($fields as $val)
-			{
-				if ($str) $str .= ', ';
-				$str .= $val;
-			}
+			$str = implode(', ', $fields);
 		}
 		else
 			$str = $fields;
@@ -319,8 +278,14 @@ class CDbTable
 		// Get the table data
         $result = mysqli_query(CDbase::get_link($this->m_db_name), $sql_statement);
 
-		if (!$result || mysqli_num_rows($result) == 0)
+		if (!$result)
 			return null;
+
+		if (mysqli_num_rows($result) == 0)
+		{
+			mysqli_free_result($result);
+			return null;
+		}
 
 		$ret = array();
 		while ($row = mysqli_fetch_assoc($result)) { $ret[] = $row; }
@@ -351,9 +316,10 @@ class CDbTable
 	/** Inquire if the table is empty */
 	public function is_empty()
 	{
-	    $query = "SELECT 1 FROM {$this->m_table_name}";
+	    $query = "SELECT 1 FROM {$this->m_table_name} LIMIT 1";
 	    $result = mysqli_query(CDbase::get_link($this->m_db_name), $query);
-	    $is_empty = $result ? $result->num_rows == 0 : true;
+	    if (!$result) return true;
+	    $is_empty = $result->num_rows == 0;
 	    mysqli_free_result($result);
 	    return $is_empty;
 	}

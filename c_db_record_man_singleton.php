@@ -5,21 +5,25 @@
 /** Db Record Manager Singleton Class */
 abstract class CDbRecordManSingleton extends CDbRecordMan
 {
+    private static $m_instances = array();
+
     /** Don't allow cloning */
     final private function __clone() {}
     
     /** Get the instance of the class */
     public static function Instance()
     {
-        static $instance = null;
-        if (!$instance) $instance = new static();
-        return $instance;
+        $class = get_called_class();
+        if (!isset(self::$m_instances[$class]))
+            self::$m_instances[$class] = new $class();
+
+        return self::$m_instances[$class];
     }
     
     /** The constructor */
     protected function __construct($table_name, $class_name, $filter = null, $sort_by = null)
     {
-    	parent::__construct($table_name, $class_name, $filter, $sort_by);
+        parent::__construct($table_name, $class_name, $filter, $sort_by);
     }
 }
 ?>

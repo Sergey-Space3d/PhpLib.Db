@@ -247,22 +247,16 @@ abstract class CDbRecordMan
 	/** Get by flags. Returns array of instances */
 	public function get_by_flags($yes_flags, $no_flags = 0, $sort_by = null, $return_instances = true)
 	{
-		$records = array();
-		$result = $this->m_table->get($this->m_filter, $this->make_order($sort_by));
+		$yes_flags = (int)$yes_flags;
+		$no_flags = (int)$no_flags;
+		$condition = "(flags & {$yes_flags})={$yes_flags} AND (flags & {$no_flags})=0";
+		$result = $this->m_table->get(
+			$this->merge_filter($condition),
+			$this->make_order($sort_by),
+			!$return_instances
+		);
 
-		if ($result)
-		{
-			foreach ($result as $row)
-			{
-				if ((((int)$row['flags'] & (int)$yes_flags) == (int)$yes_flags) &&
-				    !((int)$row['flags'] & (int)$no_flags))
-				{
-	                $records[] = $row;
-	            }
-			}
-		}
-
-		return $return_instances ? $this->to_instances($records) : $this->to_ids($records);
+		return $return_instances ? $this->to_instances($result) : $this->to_ids($result);
 	}
 
 	// Instances ------------------------------------------------------------
@@ -270,8 +264,14 @@ abstract class CDbRecordMan
 	/** Get instance by condition */
 	public function get_instance($condition, $sort_by = null)
 	{
-	    $arr = $this->get_instances($condition, $sort_by);
-	    return array_shift($arr);
+		$result = $this->m_table->get(
+			$this->merge_filter($condition),
+			$this->make_order($sort_by),
+			false,
+			1
+		);
+
+		return $result ? $this->to_instance($result[0]) : null;
 	}
 	
 	/** Get instances by condition */

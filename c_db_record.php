@@ -27,9 +27,9 @@ abstract class CDbRecord
 	/** Optional alias to entity */
 	public static function label(CDbLabel $label = null)
 	{
-	    $key = get_class(new static());
+	    $key = get_called_class();
 	    if ($label) self::$m_labels[$key] = $label;
-	    else if (!self::$m_labels[$key]) self::$m_labels[$key] = new CDbLabel($key);
+	    else if (!isset(self::$m_labels[$key])) self::$m_labels[$key] = new CDbLabel($key);
 	    return self::$m_labels[$key];
 	}
 	
