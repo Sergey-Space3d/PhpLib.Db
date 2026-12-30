@@ -1,0 +1,1 @@
+The Db library is a lightweight PHP persistence framework for MySQL/MariaDB applications. It handles connections, database and table creation, escaped CRUD operations, record timestamps and flags, filtering, sorting, dependencies, and cleanup through CDbRecord and CDbRecordMan abstractions. Includes backup, queue, map, and other utilities.
